@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Asistente RRHH - Grupo Usina</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 60px auto;
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 26px;
+    }
+
+    .hint {
+      margin: 0 0 14px 0;
+      font-size: 13px;
+      color: #556070;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 12px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      resize: vertical;
+      box-sizing: border-box;
+    }
+
+    button.primary {
+      margin-top: 12px;
+      padding: 10px 18px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background-color: #2c7be5;
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background-color: #1a68d1;
+    }
+
+    .response {
+      margin-top: 18px;
+      padding: 15px;
+      border-radius: 8px;
+      background: #eef2f7;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .qbtn {
+      background: #e9eef7;
+      color: #1b2b44;
+      border: 1px solid #cfd7e6;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .qbtn:hover {
+      background: #dfe7f6;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Asistente de Recursos Humanos – Grupo Usina</h1>
+
+    <p class="hint">
+      Elegí un tema o escribí tu consulta.
+    </p>
+
+    <div id="quick-topics" style="margin: 0 0 14px 0;">
+      <div style="font-weight: 600; margin-bottom: 8px;">Temas frecuentes</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="qbtn">Vacaciones</button>
+        <button type="button" class="qbtn">Permisos con goce</button>
+        <button type="button" class="qbtn">Capacitación</button>
+        <button type="button" class="qbtn">Organigrama</button>
+        <button type="button" class="qbtn">Sectores</button>
+        <button type="button" class="qbtn">Actividades</button>
+        <button type="button" class="qbtn">Trámites</button>
+        <button type="button" class="qbtn">Cumpleaños</button>
+        <button type="button" class="qbtn">Seguridad y Salud</button>
+        <button type="button" class="qbtn">Reglamento interno</button>
+      </div>
+    </div>
+
+    <form id="chat-form">
+      <textarea id="user-input" placeholder="Escribí tu consulta..."></textarea>
+      <br />
+      <button class="primary" type="submit">Enviar</button>
+    </form>
+
+    <div id="response" class="response">
+      Listo ✅ Escribí una consulta o tocá un tema del menú.
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("user-input");
+      const responseBox = document.getElementById("response");
+
+      /* ========= CONFIG MAKE ========= */
+      const MAKE_WEBHOOK_URL = "https://hook.us2.make.com/j1aatfkgjaq3zq1mtxcvs47chvknu52i";
+
+      function normalize(text) {
+        return (text || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      /* ========= BASE LOCAL (FALLBACK) ========= */
+      const KB = [
+        {
+          tags: ["hola", "ayuda", "menu"],
+          answer:
+            "Hola 👋\n\nPodés consultar sobre: Vacaciones, Permisos con goce, Capacitación, Organigrama, Sectores, Actividades, Trámites, Cumpleaños, Seguridad y Salud en el Trabajo y Reglamento interno."
+        },
+        {
+          tags: ["vacaciones"],
+          answer:
+            "Vacaciones: dependen de tu antigüedad y del convenio aplicable. Indicame tu fecha de ingreso y el período que querés consultar."
+        },
+        {
+          tags: ["permiso con goce", "permiso"],
+          answer:
+            "Permisos con goce de sueldo: dependen del motivo y de la normativa aplicable. Decime el motivo y la fecha para orientarte."
+        },
+        {
+          tags: ["capacitacion"],
+          answer:
+            "Capacitación: puedo informarte sobre cursos y cronogramas vigentes. Decime si buscás capacitación técnica, administrativa o de seguridad."
+        },
+        {
+          tags: ["organigrama"],
+          answer:
+            "Organigrama: decime el sector o área que querés consultar y te ayudo a ubicarlo."
+        },
+        {
+          tags: ["sectores"],
+          answer:
+            "Sectores de la empresa: indicame qué necesitás y te digo a qué área corresponde."
+        },
+        {
+          tags: ["actividades"],
+          answer:
+            "Actividades de la empresa: puedo brindarte una descripción general o por unidad de negocio."
+        },
+        {
+          tags: ["tramites"],
+          answer:
+            "Trámites generales: decime qué gestión necesitás realizar y te indico los pasos."
+        },
+        {
+          tags: ["cumpleanos", "cumpleaños"],
+          answer:
+            "Cumpleaños: puedo ayudarte a consultar el calendario interno o preparar un saludo institucional."
+        },
+        {
+          tags: ["seguridad", "salud", "sst"],
+          answer:
+            "Seguridad y Salud en el Trabajo: consultame sobre EPP, procedimientos, capacitaciones o incidentes."
+        },
+        {
+          tags: ["reglamento"],
+          answer:
+            "Reglamento interno: indicame qué punto necesitás consultar (horarios, licencias, conducta, etc.)."
+        }
+      ];
+
+      function getLocalAnswer(question) {
+        const q = normalize(question);
+        for (const item of KB) {
+          if (item.tags.some(t => q.includes(t))) return item.answer;
+        }
+        return "No pude identificar el tema. Probá elegir un tema del menú o reformular la consulta.";
+      }
+
+      async function askMake(question) {
+        if (!MAKE_WEBHOOK_URL || MAKE_WEBHOOK_URL.includes("PEGAR_ACA")) {
+          throw new Error("Webhook no configurado");
+        }
+
+        const res = await fetch(MAKE_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question })
+        });
+
+        const ct = (res.headers.get("content-type") || "");
+        if (ct.includes("application/json")) return await res.json();
+        return { answer: await res.text() };
+      }
+
+      async function handleSend() {
+        const text = input.value.trim();
+        if (!text) {
+          responseBox.textContent = "Por favor, escribí una consulta.";
+          return;
+        }
+
+        const q = normalize(text);
+        if (["hola", "ayuda", "menu"].includes(q)) {
+          responseBox.textContent = getLocalAnswer(text);
+          return;
+        }
+
+        responseBox.textContent = "Consultando...";
+
+        try {
+          const data = await askMake(text);
+          responseBox.textContent = data.answer || "Sin respuesta.";
+        } catch {
+          responseBox.textContent =
+            "No pude conectar con el asistente central. Respuesta en modo local:\n\n" +
+            getLocalAnswer(text);
+        }
+      }
+
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        handleSend();
+      });
+
+      document.querySelectorAll(".qbtn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          input.value = btn.textContent;
+          handleSend();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
